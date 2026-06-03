@@ -2,6 +2,8 @@
 
 Highlights the ball in a soccer match video so people with low vision can follow the play. Real-time live overlay on a consumer GPU.
 
+![Live tracking on a Barcelona–Celta broadcast clip — yellow ring follows the ball during a high midfield pass](screenshots/live_tracking_demo.png)
+
 **v1 status (2026-05-26):** working end-to-end on RTX 4070 Laptop at ~45 FPS. Live broadcast input via a USB 3.0 HDMI capture card. Offline file → annotated file works too.
 
 ## Pipeline
