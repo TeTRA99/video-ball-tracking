@@ -92,6 +92,13 @@ uv pip install -e .
 
 **Overlay styles** — `ring` (default, recommended), `halo`, `arrow`, `recolor`, `pulse`, `chevron`. See [overlays.py](overlays.py).
 
+**Trackers** — swap via `--tracker` (both are Ultralytics built-ins with our tuned yaml configs):
+
+- `trackers/bytetrack_ball.yaml` — ByteTrack (Kalman + two-stage association). Fast, our default.
+- `trackers/botsort_ball.yaml` — BoT-SORT (Ultralytics 2026 accuracy pick). Adds global motion compensation; ~15% slower. Try this if broadcast camera pans/zooms confuse ByteTrack.
+
+Not built-in: **OC-SORT** (better for non-linear motion like fast direction changes) would require adding the [`boxmot`](https://github.com/mikel-brostrom/boxmot) library — file an issue if worth wiring.
+
 ## Fine-tuning your own weights
 
 If the bundled fine-tuned weights aren't included (they're gitignored):

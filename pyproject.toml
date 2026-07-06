@@ -1,7 +1,7 @@
 [project]
 name = "video-ball-tracking"
 version = "0.1.0"
-description = "Highlight the soccer ball in a match video for visually impaired viewers, using SAM 3.1."
+description = "Highlight the soccer ball in a match video for visually impaired viewers, using YOLO26 + ByteTrack/BoT-SORT."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,7 +10,7 @@ dependencies = [
     "click>=8.1",
     "tqdm>=4.66",
     "pillow>=10",
-    "ultralytics>=8.3.237",  # YOLO26-seg
+    "ultralytics>=8.4.81",  # YOLO26 + native ByteTrack/BoT-SORT trackers
     "mss>=9.0",  # screen capture for track_live --screen
     "sounddevice>=0.5",  # USB audio capture (for muxing into --record outputs)
 ]

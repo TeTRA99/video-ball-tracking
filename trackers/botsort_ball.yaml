@@ -1,0 +1,37 @@
+# BoT-SORT tuned for soccer ball tracking
+#
+# Same tuning rationale as trackers/bytetrack_ball.yaml, applied to
+# BoT-SORT's parameter set. BoT-SORT is Ultralytics' 2026 accuracy pick;
+# it adds motion compensation and (optionally) appearance ReID on top of
+# ByteTrack's two-stage association. Broadcast camera panning gets some
+# help from GMC even when the ReID model is disabled.
+#
+# What we override vs defaults:
+# - track_high_thresh: 0.25 -> 0.20  (keep more ball detections in play)
+# - track_low_thresh:  0.10 -> 0.05  (permissive second-stage matching)
+# - new_track_thresh:  0.25 -> 0.45  (head detections shouldn't spawn tracks)
+# - track_buffer:      30   -> 60    (ball id survives brief occlusions)
+# - match_thresh:      0.8  -> 0.75  (small fast objects have low frame-to-
+#                                     frame IoU; default rejects valid matches)
+# ReID stays OFF: the ball has no distinctive appearance for a ReID model
+# to leverage, and enabling it would add compute + latency for no gain.
+
+tracker_type: botsort
+track_high_thresh: 0.20
+track_low_thresh: 0.05
+new_track_thresh: 0.45
+track_buffer: 60
+match_thresh: 0.75
+fuse_score: True
+
+# Global motion compensation — helps when the broadcast camera pans/zooms.
+# sparseOptFlow is the cheapest option that still measurably helps; set to
+# "none" for a fully static camera to save a few ms per frame.
+gmc_method: sparseOptFlow
+
+# ReID-related knobs — inert while with_reid: False, kept for clarity if
+# someone later flips the flag on for a different sport.
+proximity_thresh: 0.5
+appearance_thresh: 0.8
+with_reid: False
+model: auto
