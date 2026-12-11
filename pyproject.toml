@@ -1,24 +1,33 @@
 [project]
 name = "video-ball-tracking"
 version = "0.1.0"
-description = "Highlight the soccer ball in a match video for visually impaired viewers, using YOLO26 + ByteTrack/BoT-SORT."
+description = "Highlight the soccer ball in a match video for visually impaired viewers, using YOLO26 + Ultralytics' built-in trackers (ByteTrack by default)."
 readme = "README.md"
 requires-python = ">=3.12"
+# Floors are the versions this code was last verified against (2026-12-10),
+# so `pip install --upgrade -e .` moves an older environment up to them.
 dependencies = [
-    "opencv-python>=4.10",
-    "numpy>=1.26",
-    "click>=8.1",
-    "tqdm>=4.66",
-    "pillow>=10",
-    "ultralytics>=8.4.81",  # YOLO26 + native ByteTrack/BoT-SORT trackers
-    "mss>=9.0",  # screen capture for track_live --screen
-    "sounddevice>=0.5",  # USB audio capture (for muxing into --record outputs)
+    "opencv-python>=5.1",
+    "numpy>=2.5",
+    "click>=8.5",
+    "tqdm>=4.70",
+    "pillow>=13.0",
+    # YOLO26 + built-in trackers. 8.4.142 introduced the `nms` head selector
+    # that --head relies on; 8.4.233 is the release the tracking path was
+    # re-verified on (see untracked_fallback in track_ball.py).
+    "ultralytics>=8.4.233",
+    # Ultralytics' trackers need `lap` but only pip-install it on the first
+    # track() call; declaring it keeps the first live run offline-safe.
+    "lap>=0.5.14",
+    "pyyaml>=6.0.4",  # train.py writes the dataset yaml; Ultralytics no longer pulls PyYAML in
+    "mss>=10.2",  # screen capture for track_live --screen
+    "sounddevice>=0.5.6",  # USB audio capture (for muxing into --record outputs)
 ]
 
 [tool.setuptools]
 py-modules = ["track_ball", "track_live", "overlays", "tracker"]
 
-# Note: SAM 3.1 itself is installed from the cloned upstream repo
-# (facebookresearch/sam3), not from PyPI. See README.md step 4.
-# PyTorch is installed separately against the latest CUDA wheel index;
-# do not pin it here.
+# PyTorch is installed separately from the CUDA wheel index that matches the
+# GPU driver (see README.md, Setup); do not pin it here.
+# SAM 3 (cloud-only evaluation path) is installed from the cloned upstream
+# repo by runpod_setup.sh, not from PyPI.
