@@ -4,7 +4,7 @@
 # NOTE: this runs SAM 3 (Nov 2025), not SAM 3.1 (Mar 2026). The public
 # sam3.1_multiplex.pt checkpoint is broken on public-main code (Meta
 # trained it against an internal fork; no migration shipped). See
-# facebookresearch/sam3 issue #526, still open as of 2026-05-26. For
+# facebookresearch/sam3 issue #526, still open as of 2026-12-10. For
 # single-object tracking like ours, SAM 3 and SAM 3.1 are quality-
 # equivalent — multiplex is a multi-object throughput optimization.
 #

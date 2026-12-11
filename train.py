@@ -9,15 +9,15 @@ that don't resolve when ultralytics tries to read them. We re-emit a
 clean copy at datasets/data_soccer.yaml with absolute paths before
 training, so we don't mutate the original.
 
-After training, the best weights land at:
-    runs/ball_finetune_v1/weights/best.pt
+After training, the script prints where the best weights landed (under
+a `ball_finetune_v2_1280/weights/` run directory).
 
 Use them with:
     python track_ball.py \\
         --input clips/test.mp4 \\
         --output out/finetuned.mp4 \\
         --overlay ring \\
-        --model runs/ball_finetune_v1/weights/best.pt \\
+        --model <printed path>/best.pt \\
         --ball-class 0
 """
 from __future__ import annotations
@@ -84,7 +84,7 @@ def main() -> None:
     print("\n--- final evaluation on test split ---")
     metrics = model.val(data=str(data_yaml), split="test", imgsz=1280)
     print(metrics.results_dict)
-    print("\nFine-tuned weights at: runs/ball_finetune_v1/weights/best.pt")
+    print(f"\nFine-tuned weights at: {model.trainer.best}")
 
 
 if __name__ == "__main__":

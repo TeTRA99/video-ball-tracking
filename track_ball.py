@@ -39,6 +39,22 @@ from tracker import BallTracker
 # --ball-class 0 in that case.
 DEFAULT_BALL_CLASS_ID = 32
 
+# YOLO26 ships two detection heads in every checkpoint. Which one runs is
+# chosen at inference time with Ultralytics' `nms` argument:
+#   e2e — one-to-one, NMS-free head. Ultralytics' default until 8.4.142 and
+#         the head our conf / tracker thresholds were tuned against.
+#   nms — one-to-many head + NMS. Ultralytics' default since 8.4.142. Finds
+#         the ball on more frames but scores run higher (median 0.46 vs
+#         0.31 on the smoke_test.py clip), so --conf and new_track_thresh
+#         need re-tuning before switching to it.
+HEAD_KWARGS: dict[str, dict] = {"e2e": {"nms": False}, "nms": {}}
+DEFAULT_HEAD = "e2e"
+
+
+def _stash_raw_detections(predictor) -> None:
+    """Ultralytics callback: keep the detector output before tracking edits it."""
+    predictor.raw_results = list(predictor.results)
+
 
 def build_predictor(model_size: str = "n", weights_path: str | None = None):
     """Construct a YOLO26 model.
@@ -54,9 +70,32 @@ def build_predictor(model_size: str = "n", weights_path: str | None = None):
     absent.
     """
     from ultralytics import YOLO
-    if weights_path:
-        return YOLO(weights_path)
-    return YOLO(f"yolo26{model_size}-seg.pt")
+    model = YOLO(weights_path or f"yolo26{model_size}-seg.pt")
+    # Registered before the first .track() call so it runs ahead of the
+    # tracker's own callback on this event and sees untouched detections.
+    model.add_callback("on_predict_postprocess_end", _stash_raw_detections)
+    return model
+
+
+def untracked_fallback(predictor, result, index: int = 0):
+    """Return `result`, or the raw detections when tracking left it empty.
+
+    ByteTrack-style trackers only report a track from its second matched
+    frame. Ultralytics 8.4.89 handed back the raw detections on frames
+    where the tracker reported nothing; 8.4.233 returns an empty result
+    while a track is still unconfirmed. The ball is detected in short
+    bursts, so that drops the first frame of every burst (measured: real
+    hits fell from 67 to 44 on a 150-frame test clip). Raw detections
+    carry no track id; _select_best_mask then picks by proximity to the
+    last known position, exactly as it did before.
+
+    `index` is the position in the batch — always 0 here, since track()
+    runs one frame at a time.
+    """
+    if result.boxes is not None and len(result.boxes) > 0:
+        return result
+    raw = getattr(predictor.predictor, "raw_results", None)
+    return raw[index] if raw else result
 
 
 def _select_best_mask(
@@ -153,6 +192,7 @@ def iter_predictions(
     imgsz: int = 640,
     ball_class: int = DEFAULT_BALL_CLASS_ID,
     tracker: str = "bytetrack.yaml",
+    head: str = DEFAULT_HEAD,
 ) -> Iterator[tuple[np.ndarray, object]]:
     """Yield (frame_bgr, raw_result) per frame. The caller picks the best
     mask from raw_result — this lets the main loop pass tracker state in.
@@ -166,6 +206,7 @@ def iter_predictions(
 
     ball_class is the model's class id for "ball": 32 for stock YOLO26
     (COCO 'sports ball'), 0 for our fine-tuned model. Set via --ball-class.
+    head picks the YOLO26 detection head — see HEAD_KWARGS.
     """
     results = predictor.track(
         source=str(video_path),
@@ -176,6 +217,7 @@ def iter_predictions(
         tracker=tracker,
         verbose=False,
         persist=False,  # new session per file source
+        **HEAD_KWARGS[head],
     )
     cap = cv2.VideoCapture(str(video_path))
     try:
@@ -183,7 +225,7 @@ def iter_predictions(
             ret, frame_bgr = cap.read()
             if not ret:
                 break
-            yield frame_bgr, result
+            yield frame_bgr, untracked_fallback(predictor, result)
     finally:
         cap.release()
 
@@ -293,10 +335,23 @@ def iter_predictions(
     default="bytetrack.yaml",
     show_default=True,
     help="Ultralytics tracker config. Built-in names: 'bytetrack.yaml' "
-         "(Kalman motion, default) or 'botsort.yaml' (motion + ReID, "
-         "heavier). Or pass a path to a custom yaml — we ship "
-         "'trackers/bytetrack_ball.yaml' tuned for small-fast-object "
-         "tracking with stickier ids during brief occlusions.",
+         "(Kalman motion, default), 'botsort.yaml' (adds camera-motion "
+         "compensation), 'ocsort.yaml', 'deepocsort.yaml', "
+         "'fasttrack.yaml', 'tracktrack.yaml', 'ultralytics-tracker.yaml'. "
+         "Or pass a path to a custom yaml — we ship "
+         "'trackers/bytetrack_ball.yaml' and 'trackers/botsort_ball.yaml' "
+         "tuned for small-fast-object tracking with stickier ids during "
+         "brief occlusions.",
+)
+@click.option(
+    "--head",
+    type=click.Choice(list(HEAD_KWARGS)),
+    default=DEFAULT_HEAD,
+    show_default=True,
+    help="YOLO26 detection head. 'e2e' = one-to-one, NMS-free (what the "
+         "shipped thresholds were tuned on). 'nms' = one-to-many + NMS "
+         "(Ultralytics' default since 8.4.142): more ball detections, but "
+         "higher scores — re-tune --conf when you switch.",
 )
 def main(
     input_path: Path,
@@ -312,6 +367,7 @@ def main(
     max_extrapolate: int,
     trail_frames: int,
     tracker_yaml: str,
+    head: str,
 ) -> None:
     """Annotate a soccer video by overlaying a graphic on the ball."""
     overlay_fn = OVERLAYS[overlay]
@@ -337,7 +393,8 @@ def main(
     )
     click.echo(
         f"Tracking ball (class={ball_class})  overlay: {overlay}  conf>={conf}  "
-        f"imgsz={imgsz}  max_ball_px={max_ball_px}  max_jump_px={max_jump_px}  "
+        f"imgsz={imgsz}  head={head}  tracker={tracker_yaml}  "
+        f"max_ball_px={max_ball_px}  max_jump_px={max_jump_px}  "
         f"max_extrapolate={max_extrapolate}  frames: {n_frames}"
     )
 
@@ -373,6 +430,7 @@ def main(
             conf=conf, imgsz=imgsz,
             ball_class=ball_class,
             tracker=tracker_yaml,
+            head=head,
         ),
         total=n_frames,
         desc=overlay,

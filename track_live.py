@@ -36,7 +36,14 @@ from tqdm import tqdm
 
 from overlays import OVERLAYS
 from tracker import BallTracker
-from track_ball import _select_best_mask, build_predictor, DEFAULT_BALL_CLASS_ID
+from track_ball import (
+    DEFAULT_BALL_CLASS_ID,
+    DEFAULT_HEAD,
+    HEAD_KWARGS,
+    _select_best_mask,
+    build_predictor,
+    untracked_fallback,
+)
 
 
 def _resolve_audio_device(spec: str | None) -> int | None:
@@ -298,8 +305,20 @@ class _FrameSource:
     type=str,
     default="bytetrack.yaml",
     show_default=True,
-    help="Built-in: 'bytetrack.yaml' or 'botsort.yaml'. Or a custom path "
-         "like 'trackers/bytetrack_ball.yaml' (shipped, tuned for ball).",
+    help="Built-in: 'bytetrack.yaml', 'botsort.yaml', 'ocsort.yaml', "
+         "'deepocsort.yaml', 'fasttrack.yaml', 'tracktrack.yaml', "
+         "'ultralytics-tracker.yaml'. Or a custom path like "
+         "'trackers/bytetrack_ball.yaml' (shipped, tuned for ball).",
+)
+@click.option(
+    "--head",
+    type=click.Choice(list(HEAD_KWARGS)),
+    default=DEFAULT_HEAD,
+    show_default=True,
+    help="YOLO26 detection head. 'e2e' = one-to-one, NMS-free (what the "
+         "shipped thresholds were tuned on). 'nms' = one-to-many + NMS "
+         "(Ultralytics' default since 8.4.142): more ball detections, but "
+         "higher scores — re-tune --conf when you switch.",
 )
 @click.option(
     "--audio-device",
@@ -335,6 +354,7 @@ def main(
     record_path: Path | None,
     window: bool,
     tracker_yaml: str,
+    head: str,
     audio_device_spec: str | None,
     skip_audio: bool,
 ) -> None:
@@ -469,8 +489,8 @@ def main(
 
     click.echo(
         f"Live tracking — source={src_label} {W}x{H}@{src_fps:.1f}fps "
-        f"overlay={overlay} conf>={conf} imgsz={imgsz} tracker={tracker_yaml}  "
-        f"press 'q' or ESC in the window to quit"
+        f"overlay={overlay} conf>={conf} imgsz={imgsz} head={head} "
+        f"tracker={tracker_yaml}  press 'q' or ESC in the window to quit"
     )
 
     t_start = time.perf_counter()
@@ -495,8 +515,9 @@ def main(
                 tracker=tracker_yaml,
                 persist=True,
                 verbose=False,
+                **HEAD_KWARGS[head],
             )
-            result = results[0]
+            result = untracked_fallback(predictor, results[0])
             mask, picked_id, picked_conf = _select_best_mask(
                 result, frame.shape[:2],
                 max_ball_px=max_ball_px,
