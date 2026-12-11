@@ -1,10 +1,10 @@
 # BoT-SORT tuned for soccer ball tracking
 #
 # Same tuning rationale as trackers/bytetrack_ball.yaml, applied to
-# BoT-SORT's parameter set. BoT-SORT is Ultralytics' 2026 accuracy pick;
-# it adds motion compensation and (optionally) appearance ReID on top of
-# ByteTrack's two-stage association. Broadcast camera panning gets some
-# help from GMC even when the ReID model is disabled.
+# BoT-SORT's parameter set. BoT-SORT adds camera-motion compensation and
+# (optionally) appearance ReID on top of ByteTrack's two-stage
+# association. Broadcast camera panning gets some help from GMC even when
+# the ReID model is disabled.
 #
 # What we override vs defaults:
 # - track_high_thresh: 0.25 -> 0.20  (keep more ball detections in play)

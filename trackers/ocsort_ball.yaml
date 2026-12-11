@@ -1,0 +1,28 @@
+# OC-SORT tuned for soccer ball tracking
+#
+# OC-SORT (built into Ultralytics since 8.4.63) corrects the Kalman state
+# from real observations when a lost track is re-found, instead of trusting
+# the constant-velocity prediction through the gap. Its paper targets
+# non-linear motion, which is what passes, bounces and deflections are —
+# so it is the most plausible alternative to ByteTrack for a ball.
+#
+# Thresholds are carried over from trackers/bytetrack_ball.yaml (same
+# rationale: keep weak ball detections in play, stop head detections from
+# spawning tracks, let the id survive ~2 s of occlusion).
+#
+# STATUS: verified to load and run on Ultralytics 8.4.233. NOT yet compared
+# against bytetrack_ball.yaml on real match footage — A/B it on a clip with
+# hard direction changes before making it the default.
+
+tracker_type: ocsort
+track_high_thresh: 0.20
+track_low_thresh: 0.05
+new_track_thresh: 0.45
+track_buffer: 60
+match_thresh: 0.75
+fuse_score: True
+
+# OC-SORT specifics
+delta_t: 3 # frames used to estimate the direction of motion
+inertia: 0.2 # weight of direction consistency in matching; lower tolerates sharper turns
+use_byte: True # second pass over low-score detections, as in ByteTrack — the ball is often low-score
